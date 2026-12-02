@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Support Agent — RAG Chatbot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui'] },
+          colors: { brand: { 50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' } },
+        },
+      },
+    };
+  </script>
+  <style>
+    body { background: radial-gradient(1200px 600px at 10% -10%, #e0e7ff 0%, transparent 60%),
+                        radial-gradient(900px 500px at 110% 10%, #fae8ff 0%, transparent 55%), #f8fafc; }
+    .dot { animation: blink 1.4s infinite both; }
+    .dot:nth-child(2) { animation-delay: .2s; } .dot:nth-child(3) { animation-delay: .4s; }
+    @keyframes blink { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+    .msg-in { animation: pop .25s ease-out; }
+    @keyframes pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .scroll-thin::-webkit-scrollbar { width: 6px; } .scroll-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .md p + p { margin-top: .5rem; } .md ul { list-style: disc; padding-left: 1.1rem; margin: .25rem 0; }
+    .tab-active { background: white; color: #4338ca; box-shadow: 0 1px 3px rgb(0 0 0 / .08); }
+  </style>
+</head>
+<body class="min-h-screen font-sans text-slate-800 antialiased">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-white/60 bg-white/70 backdrop-blur">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3">
+      <div class="flex items-center gap-2.5">
+        <div class="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-lg text-white shadow-md">✦</div>
+        <div class="leading-tight">
+          <div class="font-bold">AI Support Agent</div>
+          <div class="text-xs text-slate-500" data-i18n="subtitle">Customer Support Chatbot with Knowledge Base (RAG)</div>
+        </div>
+      </div>
+
+      <nav class="order-3 flex w-full gap-1 rounded-xl bg-slate-100 p-1 sm:order-none sm:ml-6 sm:w-auto">
+        <button data-tab="chat" class="tab-btn tab-active flex-1 rounded-lg px-4 py-2 text-sm font-semibold text-slate-600 transition sm:flex-none" data-i18n="tabChat">1. Client Chat Widget</button>
+        <button data-tab="admin" class="tab-btn flex-1 rounded-lg px-4 py-2 text-sm font-semibold text-slate-600 transition sm:flex-none" data-i18n="tabAdmin">2. Knowledge Base Admin</button>
+      </nav>
+
+      <div class="ml-auto flex items-center gap-2">
+        <span id="modeBadge" class="hidden rounded-full px-2.5 py-1 text-xs font-semibold sm:inline-flex"></span>
+        <span id="tgBadge" class="hidden rounded-full px-2.5 py-1 text-xs font-semibold md:inline-flex"></span>
+        <div class="flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs font-bold">
+          <button data-lang="en" class="lang-btn rounded-md px-2 py-1">EN</button>
+          <button data-lang="ru" class="lang-btn rounded-md px-2 py-1">RU</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-6">
+    <!-- ============ TAB 1: CHAT ============ -->
+    <section id="tab-chat" class="grid gap-6 lg:grid-cols-[1fr_340px]">
+      <!-- Chat widget -->
+      <div class="flex h-[calc(100vh-150px)] min-h-[520px] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-indigo-100/50">
+        <div class="flex items-center gap-3 bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-4 text-white">
+          <div class="relative">
+            <div class="grid h-11 w-11 place-items-center rounded-full bg-white/20 text-xl">🤖</div>
+            <span class="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-indigo-600 bg-emerald-400"></span>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="font-semibold">NorthStar Logistics</div>
+            <div class="text-xs text-indigo-100" data-i18n="online">AI assistant · Online · Replies instantly</div>
+          </div>
+          <button id="humanHeaderBtn" class="hidden rounded-lg bg-white/15 px-3 py-1.5 text-xs font-semibold hover:bg-white/25 sm:block" data-i18n="talkHuman">👤 Talk to a human</button>
+          <button id="clearBtn" title="Clear" class="rounded-lg bg-white/15 px-2.5 py-1.5 text-xs hover:bg-white/25">↺</button>
+        </div>
+
+        <div id="messages" class="scroll-thin flex-1 space-y-4 overflow-y-auto bg-slate-50/60 px-4 py-5 sm:px-6"></div>
+
+        <div class="border-t border-slate-100 bg-white px-4 pb-4 pt-3 sm:px-6">
+          <div id="suggestions" class="mb-3 flex flex-wrap gap-2"></div>
+          <form id="chatForm" class="flex items-end gap-2">
+            <textarea id="chatInput" rows="1" maxlength="2000"
+              class="max-h-32 flex-1 resize-none rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-100"
+              data-i18n-placeholder="placeholder" placeholder="Type your question…"></textarea>
+            <button id="sendBtn" class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-indigo-600 text-white shadow-md shadow-indigo-200 transition hover:bg-indigo-700 disabled:opacity-50" aria-label="Send">
+              <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
+          </form>
+          <p class="mt-2 text-center text-[11px] text-slate-400" data-i18n="disclaimer">Answers are generated only from the company knowledge base.</p>
+        </div>
+      </div>
+
+      <!-- Side panel: how it works -->
+      <aside class="space-y-4">
+        <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h3 class="mb-3 font-bold" data-i18n="howTitle">How it works</h3>
+          <ol class="space-y-3 text-sm">
+            <li class="flex gap-3"><span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700">1</span><span data-i18n="how1">The question is normalized (stop-words, stemming, synonyms, RU→EN).</span></li>
+            <li class="flex gap-3"><span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700">2</span><span data-i18n="how2">BM25 retrieval finds the most relevant chunks in SQLite.</span></li>
+            <li class="flex gap-3"><span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700">3</span><span data-i18n="how3">GPT-4o-mini (or Demo mode) writes an answer grounded only in those chunks, with sources.</span></li>
+            <li class="flex gap-3"><span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-rose-100 text-xs font-bold text-rose-700">4</span><span data-i18n="how4">No answer? The bot never guesses — it offers a human agent via Telegram.</span></li>
+          </ol>
+        </div>
+        <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h3 class="mb-3 font-bold" data-i18n="kbTitle">Knowledge base</h3>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-2xl bg-indigo-50 p-3"><div id="statDocs" class="text-xl font-extrabold text-indigo-700">–</div><div class="text-[11px] text-slate-500" data-i18n="statDocs">articles</div></div>
+            <div class="rounded-2xl bg-violet-50 p-3"><div id="statChunks" class="text-xl font-extrabold text-violet-700">–</div><div class="text-[11px] text-slate-500" data-i18n="statChunks">chunks</div></div>
+            <div class="rounded-2xl bg-rose-50 p-3"><div id="statHandoffs" class="text-xl font-extrabold text-rose-600">–</div><div class="text-[11px] text-slate-500" data-i18n="statHandoffs">handoffs</div></div>
+          </div>
+          <button data-goto="admin" class="mt-4 w-full rounded-xl border border-slate-200 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50" data-i18n="manageKb">Manage knowledge base →</button>
+        </div>
+        <div class="rounded-3xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
+          <div class="mb-1 font-bold" data-i18n="tryTitle">💡 Try asking</div>
+          <p data-i18n="tryText">“Do you sell pizza?” — to see how the bot honestly says it doesn't know and hands off to a human.</p>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ============ TAB 2: ADMIN ============ -->
+    <section id="tab-admin" class="hidden">
+      <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 class="text-2xl font-extrabold tracking-tight" data-i18n="adminTitle">Knowledge Base</h1>
+          <p class="text-sm text-slate-500" data-i18n="adminSub">Articles and company rules the AI uses to answer customers. Changes apply instantly.</p>
+        </div>
+      </div>
+
+      <div class="grid gap-6 lg:grid-cols-[420px_1fr]">
+        <div class="space-y-6">
+          <!-- Add article -->
+          <form id="docForm" class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="mb-4 font-bold" data-i18n="addTitle">➕ Add article</h3>
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500" data-i18n="fTitle">Title</label>
+            <input id="docTitle" maxlength="200" required class="mb-4 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-100" data-i18n-placeholder="fTitlePh" placeholder="e.g. Business hours & holidays" />
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500" data-i18n="fContent">Content</label>
+            <textarea id="docContent" rows="9" required class="scroll-thin w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-mono text-[13px] outline-none focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-100" data-i18n-placeholder="fContentPh" placeholder="Plain text or Markdown. Use '## Heading' to split into sections."></textarea>
+            <p class="mb-4 mt-1 text-xs text-slate-400" data-i18n="fHint">Tip: “## Section” headings create precise, citable chunks.</p>
+            <button class="w-full rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-200 hover:bg-indigo-700" data-i18n="save">Save to knowledge base</button>
+          </form>
+
+          <!-- Upload -->
+          <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="mb-3 font-bold" data-i18n="uploadTitle">📎 Upload files</h3>
+            <label id="dropzone" class="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center transition hover:border-indigo-400 hover:bg-indigo-50/50">
+              <div class="mb-2 text-3xl">📄</div>
+              <div class="text-sm font-semibold" data-i18n="dropText">Drop .txt / .md files here or click to browse</div>
+              <div class="mt-1 text-xs text-slate-400" data-i18n="dropHint">Title is taken from the first “# Heading” or the file name</div>
+              <input id="fileInput" type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" multiple class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Documents list -->
+        <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div class="mb-4 flex flex-wrap items-center gap-3">
+            <h3 class="font-bold"><span data-i18n="docsTitle">📚 Documents</span> <span id="docCount" class="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500">0</span></h3>
+            <input id="docFilter" class="ml-auto w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-indigo-400 sm:w-64" data-i18n-placeholder="filterPh" placeholder="Filter…" />
+          </div>
+          <ul id="docList" class="space-y-3"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal (handoff / viewer) -->
+  <div id="modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+    <div class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl" id="modalBody"></div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 translate-y-4 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white opacity-0 shadow-lg transition-all"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

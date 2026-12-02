@@ -1,0 +1,27 @@
+{
+  "name": "ai-support-agent",
+  "version": "1.0.0",
+  "description": "AI Customer Support Chatbot with Knowledge Base (RAG) — Node.js + Express + SQLite + Tailwind",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "keywords": [
+    "chatbot",
+    "rag",
+    "customer-support",
+    "openai",
+    "knowledge-base",
+    "sqlite",
+    "express"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}
